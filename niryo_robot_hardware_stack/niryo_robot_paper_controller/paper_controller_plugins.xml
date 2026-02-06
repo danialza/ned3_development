@@ -1,0 +1,7 @@
+<library path="lib/libniryo_robot_paper_controller">
+  <class name="niryo_robot_paper_controller/NeuralAdaptivePidController"
+         type="niryo_robot_paper_controller::NeuralAdaptivePidController"
+         base_class_type="controller_interface::ControllerBase">
+    <description>Neural adaptive PID controller based on paper, writing goal current and optional motor PID.</description>
+  </class>
+</library>

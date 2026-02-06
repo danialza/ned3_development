@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>niryo_robot_paper_controller</name>
+  <version>0.0.1</version>
+  <description>Adaptive neural PID controller based on paper for Niryo Ned3 Pro joints.</description>
+  <maintainer email="dev@local">local</maintainer>
+  <license>GPL-3.0</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <build_depend>roscpp</build_depend>
+  <build_depend>controller_interface</build_depend>
+  <build_depend>hardware_interface</build_depend>
+  <build_depend>pluginlib</build_depend>
+  <build_depend>sensor_msgs</build_depend>
+  <build_depend>trajectory_msgs</build_depend>
+  <build_depend>std_msgs</build_depend>
+  <build_depend>ttl_driver</build_depend>
+
+  <exec_depend>roscpp</exec_depend>
+  <exec_depend>controller_interface</exec_depend>
+  <exec_depend>hardware_interface</exec_depend>
+  <exec_depend>pluginlib</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>trajectory_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>ttl_driver</exec_depend>
+
+  <export>
+    <controller_interface plugin="${prefix}/paper_controller_plugins.xml"/>
+  </export>
+</package>

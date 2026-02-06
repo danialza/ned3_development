@@ -44,3 +44,12 @@ niryo_robot_follow_joint_trajectory_controller:
     state_publish_rate: 20
     allow_partial_joints_goal: true # to send partial joints, so they are not all updated for the jog joints
     action_monitor_rate: 10
+
+# Adaptive PID controller based on paper (no action interface)
+niryo_robot_paper_adaptive_pid_controller:
+    type: "niryo_robot_paper_controller/NeuralAdaptivePidController"
+    joints:
+        - joint_5
+    dxl_ids:
+        - 6
+    # TODO: add joint_4 and joint_6 once DXL IDs and motor models are confirmed

@@ -1,0 +1,41 @@
+niryo_robot_paper_adaptive_pid_controller:
+  type: "niryo_robot_paper_controller/NeuralAdaptivePidController"
+  joints: [joint_5]
+  dxl_ids: [6]
+
+  # Paper parameters
+  kappa0: 1.0
+  kd: 10.0
+  alpha: 10.0
+  gamma: 100.0
+  rho: 0.05
+
+  # BLF
+  use_blf: false
+  kb: 1.0
+  c_bound: 1.0
+
+  # RBF
+  rbf_nodes: 10
+  rbf_width: 10.0
+
+  # XM430 registers
+  goal_current_addr: 102
+  operating_mode_addr: 11
+  torque_enable_addr: 64
+
+  # Motor control
+  enable_current_mode: true
+  torque_to_current: 1.0
+  current_limit: 1193
+  torque_cmd_is_current: false
+  torque_cmd_timeout: 0.2
+  enable_pid_write: true
+  pid_write_rate_hz: 10.0
+
+  # Desired trajectory input
+  # Publish desired joint states to: /niryo_robot_paper_adaptive_pid_controller/desired_joint_states
+  # PID command input (pos_p pos_i pos_d vel_p vel_i ff1 ff2):
+  # /niryo_robot_paper_adaptive_pid_controller/pid_cmd
+  # Torque/current command input:
+  # /niryo_robot_paper_adaptive_pid_controller/torque_cmd

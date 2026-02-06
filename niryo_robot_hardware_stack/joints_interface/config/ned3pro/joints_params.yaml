@@ -25,7 +25,8 @@ joint_4:
 joint_5:
     name: "joint_5"
     id: 6
-    type: "xh430"
+    # Updated per user hardware: XM430-W350 on joint_5
+    type: "xm430"
     bus: "ttl"
 
 joint_6:
