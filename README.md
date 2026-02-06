@@ -48,6 +48,8 @@ rosservice call /controller_manager/load_controller "name: 'niryo_robot_paper_ad
 rosservice call /controller_manager/switch_controller "{start_controllers: ['niryo_robot_paper_adaptive_pid_controller'], stop_controllers: ['niryo_robot_follow_joint_trajectory_controller'], strictness: 2}"
 ```
 
+Note: The default trajectory controller must be stopped, otherwise it will conflict with the paper controller.
+
 ### Sine test runner (10 deg)
 ```
 rosrun niryo_robot_paper_controller paper_sine_runner.py --amp-deg 10 --freq-hz 0.1 --rate 50
