@@ -32,6 +32,12 @@ niryo_robot_paper_adaptive_pid_controller:
   torque_cmd_timeout: 0.2
   enable_pid_write: true
   pid_write_rate_hz: 10.0
+  enable_current_read: true
+  current_read_rate_hz: 10.0
+  present_current_addr: 126
+  pos_cmd_timeout: 0.2
+  pos_pd_kp: 1.0
+  pos_pd_kd: 0.1
 
   # Desired trajectory input
   # Publish desired joint states to: /niryo_robot_paper_adaptive_pid_controller/desired_joint_states
@@ -39,3 +45,7 @@ niryo_robot_paper_adaptive_pid_controller:
   # /niryo_robot_paper_adaptive_pid_controller/pid_cmd
   # Torque/current command input:
   # /niryo_robot_paper_adaptive_pid_controller/torque_cmd
+  # Position command (simple PD, radians):
+  # /niryo_robot_paper_adaptive_pid_controller/position_cmd_pd
+  # Position command (paper law, radians):
+  # /niryo_robot_paper_adaptive_pid_controller/position_cmd_paper

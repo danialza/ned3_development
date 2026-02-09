@@ -31,6 +31,9 @@ Package:
 - Desired joint state: `/niryo_robot_paper_adaptive_pid_controller/desired_joint_states`
 - Torque/current command: `/niryo_robot_paper_adaptive_pid_controller/torque_cmd`
 - PID command: `/niryo_robot_paper_adaptive_pid_controller/pid_cmd`
+- Position command (PD): `/niryo_robot_paper_adaptive_pid_controller/position_cmd_pd`
+- Position command (paper law): `/niryo_robot_paper_adaptive_pid_controller/position_cmd_paper`
+- Present current (raw): `/niryo_robot_paper_adaptive_pid_controller/present_current_raw`
 
 ### Controller config
 `niryo_robot_hardware_stack/niryo_robot_paper_controller/config/ned3pro_paper_controller.yaml`
@@ -44,11 +47,17 @@ source devel/setup.bash
 
 ### Load + switch controllers
 ```
+rosparam load niryo_robot_hardware_stack/niryo_robot_paper_controller/config/ned3pro_paper_controller.yaml
 rosservice call /controller_manager/load_controller "name: 'niryo_robot_paper_adaptive_pid_controller'"
 rosservice call /controller_manager/switch_controller "{start_controllers: ['niryo_robot_paper_adaptive_pid_controller'], stop_controllers: ['niryo_robot_follow_joint_trajectory_controller'], strictness: 2}"
 ```
 
 Note: The default trajectory controller must be stopped, otherwise it will conflict with the paper controller.
+
+If you need to disable learning mode:
+```
+rosservice call /niryo_robot/learning_mode/activate "value: false"
+```
 
 ### Sine test runner (10 deg)
 ```
@@ -64,4 +73,19 @@ rosrun niryo_robot_paper_controller paper_controller_cli.py --torque 0.35
 PID gains:
 ```
 rosrun niryo_robot_paper_controller paper_controller_cli.py --pid 800 0 100 0 0 0 0
+```
+
+Position (PD):
+```
+rostopic pub -1 /niryo_robot_paper_adaptive_pid_controller/position_cmd_pd std_msgs/Float64 "data: 0.0872665"
+```
+
+Position (paper law):
+```
+rostopic pub -1 /niryo_robot_paper_adaptive_pid_controller/position_cmd_paper std_msgs/Float64 "data: 0.0872665"
+```
+
+Read present current (raw):
+```
+rostopic echo /niryo_robot_paper_adaptive_pid_controller/present_current_raw
 ```

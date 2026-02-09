@@ -7,8 +7,10 @@
 #include <sensor_msgs/JointState.h>
 #include <std_msgs/Float64.h>
 #include <std_msgs/Float64MultiArray.h>
+#include <std_msgs/Int32.h>
 #include <ttl_driver/WriteCustomValue.h>
 #include <ttl_driver/WritePIDValue.h>
+#include <ttl_driver/ReadCustomValue.h>
 
 #include <map>
 #include <string>
@@ -37,6 +39,8 @@ private:
   void desiredCallback(const sensor_msgs::JointState::ConstPtr& msg);
   void pidCallback(const std_msgs::Float64MultiArray::ConstPtr& msg);
   void torqueCallback(const std_msgs::Float64::ConstPtr& msg);
+  void positionPdCallback(const std_msgs::Float64::ConstPtr& msg);
+  void positionPaperCallback(const std_msgs::Float64::ConstPtr& msg);
   bool configureMotorMode(uint8_t dxl_id);
   bool writeGoalCurrent(uint8_t dxl_id, int32_t current_raw);
 
@@ -50,8 +54,12 @@ private:
   ros::Subscriber desired_sub_;
   ros::Subscriber pid_sub_;
   ros::Subscriber torque_sub_;
+  ros::Subscriber position_pd_sub_;
+  ros::Subscriber position_paper_sub_;
   ros::ServiceClient write_custom_client_;
   ros::ServiceClient write_pid_client_;
+  ros::ServiceClient read_custom_client_;
+  ros::Publisher present_current_pub_;
 
   std::vector<std::string> joint_names_;
   std::vector<int> dxl_ids_;
@@ -90,14 +98,25 @@ private:
   bool enable_current_mode_{true};
   bool enable_pid_write_{true};
   double pid_write_rate_hz_{10.0};
+  bool enable_current_read_{true};
+  double current_read_rate_hz_{10.0};
+  int present_current_addr_{126};
+  double pos_cmd_timeout_{0.2};
+  double pos_pd_kp_{1.0};
+  double pos_pd_kd_{0.1};
 
   // Internal control
   ros::Time last_time_;
   ros::Time last_pid_write_;
+  ros::Time last_current_read_;
   std::vector<double> pending_pid_;
   bool pending_pid_valid_{false};
   double pending_torque_{0.0};
   ros::Time pending_torque_time_;
+  double pending_pos_pd_{0.0};
+  ros::Time pending_pos_pd_time_;
+  double pending_pos_paper_{0.0};
+  ros::Time pending_pos_paper_time_;
 };
 
 }  // namespace niryo_robot_paper_controller

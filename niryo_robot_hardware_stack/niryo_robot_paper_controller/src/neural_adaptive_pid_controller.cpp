@@ -61,13 +61,24 @@ bool NeuralAdaptivePidController::init(hardware_interface::JointStateInterface* 
   nh_.param("enable_current_mode", enable_current_mode_, enable_current_mode_);
   nh_.param("enable_pid_write", enable_pid_write_, enable_pid_write_);
   nh_.param("pid_write_rate_hz", pid_write_rate_hz_, pid_write_rate_hz_);
+  nh_.param("enable_current_read", enable_current_read_, enable_current_read_);
+  nh_.param("current_read_rate_hz", current_read_rate_hz_, current_read_rate_hz_);
+  nh_.param("present_current_addr", present_current_addr_, present_current_addr_);
+  nh_.param("pos_cmd_timeout", pos_cmd_timeout_, pos_cmd_timeout_);
+  nh_.param("pos_pd_kp", pos_pd_kp_, pos_pd_kp_);
+  nh_.param("pos_pd_kd", pos_pd_kd_, pos_pd_kd_);
 
   desired_sub_ = nh_.subscribe("desired_joint_states", 1, &NeuralAdaptivePidController::desiredCallback, this);
   pid_sub_ = nh_.subscribe("pid_cmd", 1, &NeuralAdaptivePidController::pidCallback, this);
   torque_sub_ = nh_.subscribe("torque_cmd", 1, &NeuralAdaptivePidController::torqueCallback, this);
+  position_pd_sub_ = nh_.subscribe("position_cmd_pd", 1, &NeuralAdaptivePidController::positionPdCallback, this);
+  position_paper_sub_ = nh_.subscribe("position_cmd_paper", 1, &NeuralAdaptivePidController::positionPaperCallback, this);
 
   write_custom_client_ = nh_.serviceClient<ttl_driver::WriteCustomValue>("/niryo_robot/ttl_driver/send_custom_value");
   write_pid_client_ = nh_.serviceClient<ttl_driver::WritePIDValue>("/niryo_robot/ttl_driver/write_pid_value");
+  read_custom_client_ = nh_.serviceClient<ttl_driver::ReadCustomValue>("/niryo_robot/ttl_driver/read_custom_value");
+
+  present_current_pub_ = nh_.advertise<std_msgs::Int32>("present_current_raw", 1);
 
   joint_state_.resize(joint_names_.size());
   for (auto& js : joint_state_)
@@ -101,10 +112,15 @@ void NeuralAdaptivePidController::starting(const ros::Time& time)
 {
   last_time_ = time;
   last_pid_write_ = time;
+  last_current_read_ = time;
   pending_pid_.clear();
   pending_pid_valid_ = false;
   pending_torque_ = 0.0;
   pending_torque_time_ = ros::Time(0.0);
+  pending_pos_pd_ = 0.0;
+  pending_pos_pd_time_ = ros::Time(0.0);
+  pending_pos_paper_ = 0.0;
+  pending_pos_paper_time_ = ros::Time(0.0);
   for (auto& js : joint_state_)
   {
     js.e_int = 0.0;
@@ -166,6 +182,29 @@ void NeuralAdaptivePidController::update(const ros::Time& time, const ros::Durat
     }
   }
 
+  if (enable_current_read_ && !dxl_ids_.empty())
+  {
+    const double min_dt = (current_read_rate_hz_ > 0.0) ? (1.0 / current_read_rate_hz_) : 0.0;
+    if ((time - last_current_read_).toSec() >= min_dt)
+    {
+      const int dxl_id = dxl_ids_.front();
+      if (dxl_id > 0 && read_custom_client_.exists())
+      {
+        ttl_driver::ReadCustomValue srv;
+        srv.request.id = static_cast<uint8_t>(dxl_id);
+        srv.request.reg_address = present_current_addr_;
+        srv.request.byte_number = 2;
+        if (read_custom_client_.call(srv) && srv.response.status == 0)
+        {
+          std_msgs::Int32 msg;
+          msg.data = srv.response.value;
+          present_current_pub_.publish(msg);
+        }
+      }
+      last_current_read_ = time;
+    }
+  }
+
   for (size_t i = 0; i < joint_handles_.size(); ++i)
   {
     const int dxl_id = dxl_ids_[i];
@@ -214,9 +253,27 @@ void NeuralAdaptivePidController::update(const ros::Time& time, const ros::Durat
     }
 
     double tau = kd_total * theta;
-    if ((time - pending_torque_time_).toSec() <= torque_cmd_timeout_)
+    const bool torque_override = (time - pending_torque_time_).toSec() <= torque_cmd_timeout_;
+    const bool pos_pd_active = (time - pending_pos_pd_time_).toSec() <= pos_cmd_timeout_;
+    const bool pos_paper_active = (time - pending_pos_paper_time_).toSec() <= pos_cmd_timeout_;
+
+    if (torque_override)
     {
       tau = pending_torque_;
+    }
+    else if (pos_pd_active)
+    {
+      const double e_pd = pending_pos_pd_ - q;
+      const double e_pd_dot = 0.0 - qd;
+      tau = (pos_pd_kp_ * e_pd) + (pos_pd_kd_ * e_pd_dot);
+    }
+    else if (pos_paper_active)
+    {
+      const double e_p = pending_pos_paper_ - q;
+      const double e_p_dot = 0.0 - qd;
+      js.e_int += e_p * dt;
+      const double theta_p = computeTheta(e_p, js.e_int, e_p_dot);
+      tau = kd_total * theta_p;
     }
     const double current = torque_cmd_is_current_ ? tau : (tau * torque_to_current_);
 
@@ -270,26 +327,38 @@ void NeuralAdaptivePidController::torqueCallback(const std_msgs::Float64::ConstP
   pending_torque_time_ = ros::Time::now();
 }
 
+void NeuralAdaptivePidController::positionPdCallback(const std_msgs::Float64::ConstPtr& msg)
+{
+  pending_pos_pd_ = msg->data;
+  pending_pos_pd_time_ = ros::Time::now();
+}
+
+void NeuralAdaptivePidController::positionPaperCallback(const std_msgs::Float64::ConstPtr& msg)
+{
+  pending_pos_paper_ = msg->data;
+  pending_pos_paper_time_ = ros::Time::now();
+}
+
 bool NeuralAdaptivePidController::configureMotorMode(uint8_t dxl_id)
 {
   // torque off
   ttl_driver::WriteCustomValue torque_off;
   torque_off.request.id = dxl_id;
-  torque_off.request.address = torque_enable_addr_;
+  torque_off.request.reg_address = torque_enable_addr_;
   torque_off.request.value = 0;
   torque_off.request.byte_number = 1;
 
   // set operating mode to current control (0)
   ttl_driver::WriteCustomValue mode;
   mode.request.id = dxl_id;
-  mode.request.address = operating_mode_addr_;
+  mode.request.reg_address = operating_mode_addr_;
   mode.request.value = 0;
   mode.request.byte_number = 1;
 
   // torque on
   ttl_driver::WriteCustomValue torque_on;
   torque_on.request.id = dxl_id;
-  torque_on.request.address = torque_enable_addr_;
+  torque_on.request.reg_address = torque_enable_addr_;
   torque_on.request.value = 1;
   torque_on.request.byte_number = 1;
 
@@ -315,7 +384,7 @@ bool NeuralAdaptivePidController::writeGoalCurrent(uint8_t dxl_id, int32_t curre
 {
   ttl_driver::WriteCustomValue req;
   req.request.id = dxl_id;
-  req.request.address = goal_current_addr_;
+  req.request.reg_address = goal_current_addr_;
   req.request.value = current_raw;
   req.request.byte_number = 2;
 
