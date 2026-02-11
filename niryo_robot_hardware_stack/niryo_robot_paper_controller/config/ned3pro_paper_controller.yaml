@@ -26,7 +26,9 @@ niryo_robot_paper_adaptive_pid_controller:
 
   # Motor control
   enable_current_mode: true
-  torque_to_current: 1.0
+  # Approximate conversion for XM430-W350: ~210 raw current units per N·m
+  # (raw unit ≈ 2.69mA). See README for derivation.
+  torque_to_current: 210.0
   current_limit: 1193
   torque_cmd_is_current: false
   torque_cmd_timeout: 0.2
@@ -38,6 +40,7 @@ niryo_robot_paper_adaptive_pid_controller:
   pos_cmd_timeout: 0.2
   pos_pd_kp: 1.0
   pos_pd_kd: 0.1
+  default_operating_mode: 3
 
   # Desired trajectory input
   # Publish desired joint states to: /niryo_robot_paper_adaptive_pid_controller/desired_joint_states

@@ -75,6 +75,10 @@ PID gains:
 rosrun niryo_robot_paper_controller paper_controller_cli.py --pid 800 0 100 0 0 0 0
 ```
 
+Torque vs current:
+- `torque_cmd_is_current=false` means `torque_cmd` is treated as N·m and converted to raw current using `torque_to_current`.
+- `torque_cmd_is_current=true` means `torque_cmd` is raw current units (XM430 raw unit ≈ 2.69mA).
+
 Position (PD):
 ```
 rostopic pub -1 /niryo_robot_paper_adaptive_pid_controller/position_cmd_pd std_msgs/Float64 "data: 0.0872665"

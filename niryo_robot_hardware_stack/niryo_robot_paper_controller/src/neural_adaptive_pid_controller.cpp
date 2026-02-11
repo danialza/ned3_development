@@ -67,6 +67,7 @@ bool NeuralAdaptivePidController::init(hardware_interface::JointStateInterface* 
   nh_.param("pos_cmd_timeout", pos_cmd_timeout_, pos_cmd_timeout_);
   nh_.param("pos_pd_kp", pos_pd_kp_, pos_pd_kp_);
   nh_.param("pos_pd_kd", pos_pd_kd_, pos_pd_kd_);
+  nh_.param("default_operating_mode", default_operating_mode_, default_operating_mode_);
 
   desired_sub_ = nh_.subscribe("desired_joint_states", 1, &NeuralAdaptivePidController::desiredCallback, this);
   pid_sub_ = nh_.subscribe("pid_cmd", 1, &NeuralAdaptivePidController::pidCallback, this);
@@ -194,7 +195,7 @@ void NeuralAdaptivePidController::update(const ros::Time& time, const ros::Durat
         srv.request.id = static_cast<uint8_t>(dxl_id);
         srv.request.reg_address = present_current_addr_;
         srv.request.byte_number = 2;
-        if (read_custom_client_.call(srv) && srv.response.status == 0)
+        if (read_custom_client_.call(srv) && (srv.response.status == 0 || srv.response.status == 1))
         {
           std_msgs::Int32 msg;
           msg.data = srv.response.value;
@@ -291,6 +292,38 @@ void NeuralAdaptivePidController::update(const ros::Time& time, const ros::Durat
 
 void NeuralAdaptivePidController::stopping(const ros::Time& /*time*/)
 {
+  if (!enable_current_mode_ || dxl_ids_.empty())
+    return;
+
+  // Restore default operating mode (factory default is 3 for position control).
+  const int dxl_id = dxl_ids_.front();
+  if (dxl_id <= 0)
+    return;
+
+  if (!write_custom_client_.waitForExistence(ros::Duration(2.0)))
+    return;
+
+  ttl_driver::WriteCustomValue torque_off;
+  torque_off.request.id = static_cast<uint8_t>(dxl_id);
+  torque_off.request.reg_address = torque_enable_addr_;
+  torque_off.request.value = 0;
+  torque_off.request.byte_number = 1;
+
+  ttl_driver::WriteCustomValue mode;
+  mode.request.id = static_cast<uint8_t>(dxl_id);
+  mode.request.reg_address = operating_mode_addr_;
+  mode.request.value = default_operating_mode_;
+  mode.request.byte_number = 1;
+
+  ttl_driver::WriteCustomValue torque_on;
+  torque_on.request.id = static_cast<uint8_t>(dxl_id);
+  torque_on.request.reg_address = torque_enable_addr_;
+  torque_on.request.value = 1;
+  torque_on.request.byte_number = 1;
+
+  write_custom_client_.call(torque_off);
+  write_custom_client_.call(mode);
+  write_custom_client_.call(torque_on);
 }
 
 void NeuralAdaptivePidController::desiredCallback(const sensor_msgs::JointState::ConstPtr& msg)

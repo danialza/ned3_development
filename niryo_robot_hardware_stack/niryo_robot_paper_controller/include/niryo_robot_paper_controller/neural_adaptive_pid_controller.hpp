@@ -104,6 +104,7 @@ private:
   double pos_cmd_timeout_{0.2};
   double pos_pd_kp_{1.0};
   double pos_pd_kd_{0.1};
+  int default_operating_mode_{3};
 
   // Internal control
   ros::Time last_time_;

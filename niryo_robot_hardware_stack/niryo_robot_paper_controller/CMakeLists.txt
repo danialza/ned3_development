@@ -50,5 +50,6 @@ install(FILES paper_controller_plugins.xml
 install(PROGRAMS
   scripts/paper_controller_cli.py
   scripts/paper_sine_runner.py
+  scripts/sin_mode0_pd.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
